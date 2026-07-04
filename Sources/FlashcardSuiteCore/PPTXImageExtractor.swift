@@ -39,8 +39,8 @@ public enum PPTXImageExtractor {
             throw PPTXExtractionError.unreadableArchive
         }
 
-        let slideNumbers = archive.compactMap { slideNumber(fromEntryPath: $0.path) }.sorted()
-        guard !slideNumbers.isEmpty else {
+        let slidePaths = try orderedSlidePaths(in: archive)
+        guard !slidePaths.isEmpty else {
             throw PPTXExtractionError.noSlidesFound
         }
 
@@ -48,10 +48,11 @@ public enum PPTXImageExtractor {
 
         var writtenURLs: [URL] = []
 
-        for (offset, slideNumber) in slideNumbers.enumerated() {
+        for (offset, slidePath) in slidePaths.enumerated() {
             let slideIndex = offset + 1
-            let slidePath = "ppt/slides/slide\(slideNumber).xml"
-            let relsPath = "ppt/slides/_rels/slide\(slideNumber).xml.rels"
+            let slideDirectory = (slidePath as NSString).deletingLastPathComponent
+            let slideFileName = (slidePath as NSString).lastPathComponent
+            let relsPath = "\(slideDirectory)/_rels/\(slideFileName).rels"
 
             guard let slideXML = try extractText(path: slidePath, from: archive) else { continue }
             let relationships: [String: String]
@@ -66,7 +67,7 @@ public enum PPTXImageExtractor {
             var imageNumber = 0
             for rId in embeddedRIds {
                 guard let target = relationships[rId] else { continue }
-                let mediaPath = resolvedPath(forTarget: target, relativeToDirectory: "ppt/slides")
+                let mediaPath = resolvedPath(forTarget: target, relativeToDirectory: slideDirectory)
                 guard let data = try extractData(path: mediaPath, from: archive) else { continue }
 
                 imageNumber += 1
@@ -89,6 +90,31 @@ public enum PPTXImageExtractor {
 }
 
 private extension PPTXImageExtractor {
+    /// Slide part paths in the order the presentation displays them: `p:sldIdLst`
+    /// in ppt/presentation.xml resolved through ppt/_rels/presentation.xml.rels.
+    /// Falls back to numeric slide-filename order when either part is missing.
+    static func orderedSlidePaths(in archive: Archive) throws -> [String] {
+        if let presentationXML = try extractText(path: "ppt/presentation.xml", from: archive),
+           let relsXML = try extractText(path: "ppt/_rels/presentation.xml.rels", from: archive) {
+            let relationships = parseRelationships(fromXML: relsXML)
+            let orderedIds = slideIdListRelationshipIds(inPresentationXML: presentationXML)
+            let paths = orderedIds.compactMap { relationships[$0] }
+                .map { resolvedPath(forTarget: $0, relativeToDirectory: "ppt") }
+            if !paths.isEmpty { return paths }
+        }
+        return archive.compactMap { slideNumber(fromEntryPath: $0.path) }
+            .sorted()
+            .map { "ppt/slides/slide\($0).xml" }
+    }
+
+    /// Returns the `r:id` values of `<p:sldId>` elements in document order.
+    static func slideIdListRelationshipIds(inPresentationXML xml: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: "<p:sldId\\b[^>]*r:id=\"([^\"]+)\"") else { return [] }
+        let nsXML = xml as NSString
+        let matches = regex.matches(in: xml, range: NSRange(location: 0, length: nsXML.length))
+        return matches.map { nsXML.substring(with: $0.range(at: 1)) }
+    }
+
     /// Matches "ppt/slides/slideN.xml" (not the "_rels" companion files), returning N.
     static func slideNumber(fromEntryPath path: String) -> Int? {
         let prefix = "ppt/slides/slide"
