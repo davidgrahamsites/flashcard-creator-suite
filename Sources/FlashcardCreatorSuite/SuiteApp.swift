@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 @main
-struct ClipartBrowserApp: App {
+struct FlashcardCreatorSuiteApp: App {
     var body: some Scene {
         WindowGroup {
             LicensedRootView()
@@ -47,7 +47,7 @@ private struct ActivationView: View {
             Image(systemName: "lock.shield")
                 .font(.system(size: 44))
                 .foregroundStyle(.tint)
-            Text("Activate ClipartBrowser")
+            Text("Activate Flashcard Creator Suite")
                 .font(.title2.bold())
             Text("This copy is licensed to one computer. Send the Machine ID below to the developer to receive your activation key.")
                 .multilineTextAlignment(.center)
@@ -109,7 +109,10 @@ private struct UpscalerPreviewCommands: Commands {
     }
 }
 
-private struct ContentView: View {
+struct ContentView: View {
+    /// Chained-pipeline hook: called with the saved file URL after a successful PPTX export.
+    var onExportedPPTX: ((URL) -> Void)? = nil
+
     @State private var words: [WordReviewItem] = []
     @State private var flashcards: [FlashcardPreview] = []
     @State private var issues: [ProcessingIssue] = []
@@ -663,6 +666,7 @@ private struct ContentView: View {
             )
             try data.write(to: url, options: .atomic)
             status = "Exported \(url.lastPathComponent)."
+            onExportedPPTX?(url)
         } catch {
             status = "Could not export PPTX: \(error.localizedDescription)"
         }
