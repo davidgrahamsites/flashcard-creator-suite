@@ -25,11 +25,11 @@ struct FlashcardCreatorSuiteApp: App {
 /// Hard-blocks the app behind a one-per-computer license. Shows the activation
 /// screen until a key valid for this machine is entered.
 private struct LicensedRootView: View {
-    @State private var licensed = LicenseManager.isLicensed
+    @State private var licensed = AppLicense.current.isLicensed
 
     var body: some View {
         if licensed {
-            ContentView().frame(minWidth: 980, minHeight: 680)
+            AppShell().frame(minWidth: 980, minHeight: 680)
         } else {
             ActivationView { licensed = true }
                 .frame(minWidth: 560, minHeight: 380)
@@ -56,13 +56,13 @@ private struct ActivationView: View {
 
             GroupBox("Machine ID") {
                 HStack {
-                    Text(LicenseManager.machineFingerprint)
+                    Text(AppLicense.current.machineFingerprint)
                         .font(.system(.title3, design: .monospaced))
                         .textSelection(.enabled)
                     Spacer()
                     Button("Copy") {
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(LicenseManager.machineFingerprint, forType: .string)
+                        NSPasteboard.general.setString(AppLicense.current.machineFingerprint, forType: .string)
                     }
                 }
                 .padding(6)
@@ -88,7 +88,7 @@ private struct ActivationView: View {
     }
 
     private func activate() {
-        if LicenseManager.activate(key) {
+        if AppLicense.current.activate(key) {
             onActivated()
         } else {
             error = "That key isn't valid for this computer."
