@@ -41,7 +41,7 @@ enum LicenseManager {
 
     private static var licenseURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("ClipartBrowser/license.txt")
+        return base.appendingPathComponent("FlashcardCreatorSuite/license.txt")
     }
 
     private static func group(_ s: String) -> String {
