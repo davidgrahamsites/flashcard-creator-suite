@@ -2,3 +2,4 @@
 DIST/
 .DS_Store
 *.xcodeproj
+.claude/
