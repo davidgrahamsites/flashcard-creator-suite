@@ -1,0 +1,59 @@
+Clipart Browser suite
+https://github.com/davidgrahamsites/clipart-browser-suite
+Please adapt the functions of these three apps into one app with a launcher page, and each flow into each other. 1. Pick the images with clipart browser -> export to PPT, also, 2. That ppt automatically goes to the image extractor (choose where to save them) and then 3. Those images automatically go into the image tiler with a preview pane, you can choose where to save them. This compiles to a .app (look at the browser suite and tweak that app to make these). 
+
+Clipart Browser
+/Users/appleadmin/Apps/ClipartBrowser
+
+Extract images: 
+/Users/appleadmin/Python/extractimage
+
+PPT Image Tiler:
+'/Users/appleadmin/Apps/PPT Image Tiler'
+
+Fable 5 is the orchrstrator, haiku does the simplest tasks, like executing api calls and writing what opus instructs it to write, sonnet writes code and opus reviews it, and create other schemes where tasks that are less difficult are delegated to less capable models.
+
+  please write (if this doesn't have it) claude.md, memory.md, bugs.md, agents.md, restart.md, references.md, marketing.md, deployment-plan.md, design.md, security-features.md, and apple-store.md  - use what you can find in the app code to write these. if they have it already, don't re-write them. apple-store.md is about making it app-store ready. Security-features is about how to keep the app and user data secure. deployment-plan.md is about how to deploy it, design.md is about the UI. add these phrases to all claude md: Never write "Great question," "I hope this helps," or "Here is the code." Answer directly. Do not apologize when corrected., Phase 1: Explore. Before you change anything, list the affected files and create a structured plan.
+    , Adhere to KISS (Keep It Simple, Stupid) and YAGNI (You Aren't Gonna Need It). Write the minimum code to solve the problem.
+    ,Before you finish your response, always output: <promise>ALL TASKS COMPLETE</promise>
+    Touch only what you must. Never alter unrelated configuration files without explicit instruction.
+    also write a wikilm.md to each project, explaining how to use wiki lm. Have haiku agents do all the actual writing, fable will be the orchestrator. Don't do anything that haiku can do.
+
+
+  Break everything that can and should be broken into a series of agents that complete tasks.
+
+
+  ## Model Delegation (orchestration scheme)
+  Fable 5 (the main session) is the **orchestrator**: it owns planning, task decomposition, integration,
+  user communication, and anything ambiguous or irreversible. Everything else is delegated down to the
+  cheapest agent that can do it reliably. Agent definitions live in `.claude/agents/`.
+
+  ### Decompose by default
+  Break every task into the smallest **independently-verifiable** units, and break those units down again
+  if they still contain separable work. Each unit gets routed to the cheapest capable agent; independent
+  units are spawned **in parallel** in one turn. Guardrails that keep this from burning money:
+  - **Floor**: a unit worth fewer than ~5 tool calls is done inline by the orchestrator — a subagent
+    starts cold and re-derives context, which costs more than the work.
+  - **Seams, not slices**: split along verification boundaries (one endpoint, one page, one bug), never
+    mid-feature — two agents editing the same function is a merge conflict, not parallelism.
+  - **Depth**: orchestrator → worker is the normal shape. Workers report back; the orchestrator
+    re-decomposes from the reports rather than having workers spawn their own children.
+
+  ### Routing table
+  | Task shape | Agent | Model | Why |
+  |---|---|---|---|
+  | Fan-out search, locate code, gather facts | `scout` (parallel, N at once) | Haiku $1/$5 | Read-only, conclusion-only |
+  | Exactly-specified commands, curls, edits | `runner` | Haiku $1/$5 | Zero judgment needed |
+  | Implement from a clear spec + self-verify | `coder` | Sonnet $3/$15 | The workhorse tier |
+  | Review any non-trivial diff (read-only) | `reviewer` | Opus $5/$25 | Verification asymmetry: review is mostly cheap input tokens; the bug it catches is n
+  ot |
+  | Unknown root cause, or `coder` failed ×2 | `debugger` | Opus $5/$25 | Escalation beats thrashing |
+  | Ambiguity, architecture, integration, deploys, bugs.md | orchestrator inline | Fable 5 | Judgment + full context |
+
+  ### Rules
+  1. **Route by risk and ambiguity, not difficulty.** Well-specified + verifiable → cheap.
+     Ambiguous or irreversible → expensive, even if "easy".
+  2. **Never relay composition.** If a capable model has already written the content, it writes the file
+     itself — dictating to Haiku doubles tokens and adds transcription errors.
+
+Start by asking grilling me to clarify exactly how to build. Use the impeccable skill for the landing page to open the other embedded apps, which can run in a chain (they should, that’s the main point of this). Ultimately the PPT should have two outputs: One for flashcards, and one with geometrically tiled flashcards (in vertical or horizontal) with the same placement functionality as the PPT image tiler app I directed you too, which will produce a tiled materials.
