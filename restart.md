@@ -14,7 +14,7 @@ Chain: browser export auto-flows to extractor → extractor output auto-flows to
 - **Platform:** macOS 14+ (Apple Silicon).
 - **Build system:** Swift Package Manager.
 - **Dependency:** ZIPFoundation (PPTX/DOCX).
-- **License:** Ed25519 machine-fingerprint activation (offline).
+- **License:** Good Gary Apps License Server activation (LicenseClient + SuiteLicense).
 - **Data Bus:** Fire-and-forget POST to http://127.0.0.1:9800/apps/Flashcard Creator Suite/send.
 
 ## Build & Test Commands
@@ -35,9 +35,10 @@ Sources/
     BrowserView.swift            # Import → vocabulary → image search → export
     ExtractorView.swift          # PPT input → extract images → folder output
     TilerView.swift              # Image folder input → tile grid → tiled PPT
-    LicenseManager.swift         # Activation UI + UserDefaults storage
+    Licensing/
+      LicenseClient.swift        # Server API client + key validation
+      SuiteLicense.swift         # Certificate check-in + offline grace period
   FlashcardSuiteCore/            # Logic layer (testable)
-    LicenseVerifier.swift        # Ed25519 verification
     VocabularyExtractor.swift    # Parse "Vocabulary" / "Key Words" sections
     PPTXImageExtractor.swift     # Extract images from .pptx
     TiledPPTXExporter.swift      # Create tiled .pptx with live preview
@@ -62,12 +63,13 @@ scripts/
 3. **Verify packaging:** `./scripts/package-app.sh release` → test the `.app`.
 4. **End-to-end flow:** Launch app → enter hub → browser stage → export PPT → extractor auto-opens → export images → tiler auto-opens → export tiled PPT → back to hub.
 
-## Licensing (Machine Fingerprint)
-- Verification code: `Sources/FlashcardSuiteCore/LicenseVerifier.swift`.
-- Activation UI: `Sources/FlashcardCreatorSuite/LicenseManager.swift`.
-- Embed public key: `T9N5BJyrn6bEWPxSixZ3v8bscvg+g6dSAjm2dkoPOBs=` (Ed25519).
-- Private key: Never committed (keygen lives in ClipartBrowser repo).
-- Offline: No network call, no call-home, no subscription.
+## Licensing (License Key Server)
+- **Activation flow:** User pastes a purchased `GGA-` prefixed license key at launch → `LicenseClient.swift` validates against https://license.goodgaryapps.com → Server returns an Ed25519-signed short-lived certificate → Background check-in renews the certificate.
+- **Offline grace period:** Certificate validity covers offline operation; if renewal fails, the app grants a grace period before requiring reconnection.
+- **Revocation:** Server stops issuing renewals; certificate expires and blocks further offline use.
+- **Deactivation:** User selects "Deactivate This Device" in License menu → clears local certificate → requires new license key to reactivate.
+- **Product code:** `flashcard_creator_suite_mac`.
+- **Implementation:** `Sources/FlashcardCreatorSuite/Licensing/LicenseClient.swift` + `SuiteLicense.swift`.
 
 ## Data Bus Integration
 Fire-and-forget on export completion (browser export, extractor output, tiler output):
@@ -80,4 +82,4 @@ databus.send("Exported flashcard deck: \(filename)")
 ## Troubleshooting
 - **Tests fail:** Check `Sources/FlashcardSuiteCore/` for logic errors. Add test cases before fixing.
 - **App won't package:** Verify `scripts/package-app.sh` can find Swift binary. Check `package-app.sh` for permissions.
-- **License won't activate:** Regenerate machine ID (check `LicenseVerifier.swift` for fingerprint method).
+- **License won't activate:** Check server reachability (https://license.goodgaryapps.com/health), error code shown in activation dialog, and that the `GGA-` key is for product `flashcard_creator_suite_mac`.

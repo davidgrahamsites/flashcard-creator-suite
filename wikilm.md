@@ -78,7 +78,7 @@ To create the wiki:
 ### [[licensing]]
 - Ed25519 public/private key setup (public key embedded, private key in ClipartBrowser repo).
 - Machine fingerprint = Hardware UUID + MAC address (hashed).
-- Activation workflow: customer → keygen → signature → app verifies + unlocks.
+- Activation workflow: customer buys via Stripe (or admin comps a key) → pastes GGA key in app → server returns Ed25519-signed certificate → app verifies + renews via check-in.
 - Rationale: One-time, offline, no call-home, no subscription.
 - Constraint: Private key must never leak (impacts all issued keys).
 

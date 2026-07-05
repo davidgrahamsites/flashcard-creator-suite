@@ -21,7 +21,7 @@ Build a native macOS app merging three tools into one window with a launcher hub
   - **Browser** (browser stage): Import document → extract vocabulary → pick images → preview flashcards → export `.pptx`.
   - **Extractor** (Sources/FlashcardSuiteCore/PPTXImageExtractor.swift): Import `.pptx` → extract images to user-chosen folder.
   - **Tiler** (Sources/FlashcardSuiteCore/TiledPPTXExporter.swift): Import images → tile N copies in near-square grid → export tiled `.pptx` with live preview.
-- **License seam** (LicenseProviding protocol): Ed25519 offline machine-fingerprint activation key gate; future License Key Server support.
+- **Licensing** (Sources/FlashcardCreatorSuite/Licensing/): LicenseClient.swift (server API client) + SuiteLicense.swift (certificate check-in + offline grace period); Good Gary Apps License Server activation via `GGA-` key; Menu → License window for deactivation.
 - **Data Bus** (fire-and-forget POST to http://127.0.0.1:9800/apps/Flashcard Creator Suite/send on export completion).
 
 ## Engineering Principles

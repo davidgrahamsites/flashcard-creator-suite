@@ -84,7 +84,7 @@ The app follows a **hub-and-spoke pipeline** model:
 - Checkerboard background for transparency (image trimming preview).
 
 ## State Management
-- **Activation state:** `LicenseManager.isLicensed` (boolean).
+- **Activation state:** Idle → Activating → Success/Error state machine; user pastes purchased `GGA-` license key; License window (Menu → License) shows masked key + Deactivate This Device button; offline grace period tracked by SuiteLicense.
 - **Pipeline state:** `PipelineState` (@StateObject, tracks stage + file handoff).
 - **Stage state:** Each view holds its own @State (document, words, images, settings).
 - No persistence beyond license key (no saved project files).

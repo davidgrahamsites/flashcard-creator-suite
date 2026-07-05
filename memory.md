@@ -5,7 +5,7 @@
 - **One window, one stage at a time**, with a launcher hub and stage navigation.
 - **Real file handoff between stages** (exported PPT flows to extractor, extracted images flow to tiler).
 - **Pure Swift port** of three separate tools (ClipartBrowser image-picking flow + PPTXImageExtractor + TiledPPTXExporter) merged into one cohesive pipeline.
-- **License seam** (LicenseProviding protocol) for offline machine-fingerprint activation; future support for License Key Server via Ed25519 cert check-in.
+- **License Key Server activation** (resolved 2026-07-05): User pastes purchased `GGA-` license key at launch → server validates & returns Ed25519-signed certificate → background renewal + offline grace period; deactivation clears certificate. Seam replaced offline gate (LicenseProviding protocol deleted).
 - **Data Bus integration** (fire-and-forget, localhost-only) to signal completion events to App Opener Hub.
 
 ## Origins

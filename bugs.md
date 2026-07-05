@@ -28,6 +28,7 @@ This file records user-reported bugs or workflow problems and the fix applied.
 - Root cause: Copied `LicenseManager` still stored the license at `Application Support/ClipartBrowser/license.txt`.
 - Fix: Path changed to `Application Support/FlashcardCreatorSuite/license.txt` (LicenseManager.swift). Keys from the same keygen still validate.
 - Verification: Fresh launch shows ActivationView; keygen-minted key for this machine's fingerprint activates.
+- **(superseded 2026-07-05: offline licensing replaced by License Key Server activation)**
 
 ## Known limitations (accepted, low risk)
 - Extractor writes SVG pictures twice (PNG fallback + SVG both carry `r:embed`) and skips externally linked (`r:link`) images. Standard raster decks are unaffected.

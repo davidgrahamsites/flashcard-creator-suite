@@ -34,7 +34,7 @@ Teachers manually create flashcards or buy generic clipart packs. Flashcard Crea
 6. **School district pilots:** Direct outreach to ESL coordinators.
 
 ## Monetization Notes
-- **Licensing:** Existing Ed25519 machine-lock system (ClipartBrowser keygen). Production-ready.
+- **Licensing:** License Key Server activation (license.goodgaryapps.com): Stripe-sold GGA keys, per-device quota, admin comp/giveaway keys.
 - **Copyright warning:** In-app notice: "Images from search engines may be subject to copyright. Review licenses before classroom/commercial distribution."
 - **Volume model:** One $29 purchase per teacher or school license.
 
