@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 public struct VocabularyCandidate: Equatable, Identifiable, Sendable {
     public let id: UUID
@@ -208,13 +209,51 @@ private extension VocabularyExtractor {
     }
 
     static func isPlausibleTerm(_ term: String) -> Bool {
-        let wordCount = term.split(whereSeparator: \.isWhitespace).count
-        guard (1...5).contains(wordCount) else { return false }
+        let words = term.split(whereSeparator: \.isWhitespace)
+        guard (1...5).contains(words.count) else { return false }
+        guard !term.contains(".") && !term.contains("?") && !term.contains("!") else { return false }
 
         let lowercased = term.lowercased()
         let instructionPrefixes = ["read ", "write ", "use ", "answer ", "define ", "draw "]
         guard !instructionPrefixes.contains(where: { lowercased.hasPrefix($0) }) else { return false }
 
-        return !term.contains(".") && !term.contains("?") && !term.contains("!")
+        // Single listed words are deliberate — spelling lists legitimately include
+        // function words like "because" — so keep any real word, rejecting only a
+        // bare number or single character.
+        if words.count == 1 {
+            let word = String(words[0])
+            return word.count > 1 && !word.allSatisfy(\.isNumber)
+        }
+
+        // Multi-word entries: genuine terms are content-word compounds
+        // ("water cycle", "carbon dioxide"). Instructions and sentence fragments
+        // swept in under a vocabulary heading contain interior glue words
+        // ("look at the picture", "one of the plants"); an on-device
+        // part-of-speech pass drops those while keeping true compounds.
+        return !containsGlueWord(term)
+    }
+
+    /// True if `phrase` contains a closed-class "glue" word — a preposition,
+    /// determiner, pronoun, conjunction, or particle — the hallmark of a
+    /// sentence fragment rather than a vocabulary term. Uses Apple's on-device
+    /// `NLTagger`; no network, no model to train.
+    static func containsGlueWord(_ phrase: String) -> Bool {
+        let tagger = NLTagger(tagSchemes: [.lexicalClass])
+        tagger.string = phrase
+        let glue: Set<NLTag> = [.preposition, .determiner, .pronoun, .conjunction, .particle]
+        var found = false
+        tagger.enumerateTags(
+            in: phrase.startIndex..<phrase.endIndex,
+            unit: .word,
+            scheme: .lexicalClass,
+            options: [.omitWhitespace, .omitPunctuation, .omitOther]
+        ) { tag, _ in
+            if let tag, glue.contains(tag) {
+                found = true
+                return false
+            }
+            return true
+        }
+        return found
     }
 }

@@ -439,7 +439,24 @@ struct ContentView: View {
         let terms = selectedWords
         guard !terms.isEmpty else { return }
 
+        logVocabularyDecisions()
         openImageBrowser(for: terms.map(\.term), replacingFlashcardID: nil)
+    }
+
+    /// Captures the user's kept/dropped verdict on every reviewed word when they
+    /// commit the list. Auto-extracted words record whether they survived review;
+    /// manually added words (no source line) are positive signals the extractor
+    /// missed. Feeds the future on-device learning model; fire-and-forget.
+    private func logVocabularyDecisions() {
+        let decisions = words.map {
+            VocabularyDecision(
+                term: $0.term,
+                accepted: $0.isIncluded,
+                wasAutoExtracted: $0.sourceLine > 0,
+                sourceLine: $0.sourceLine
+            )
+        }
+        VocabularyDecisionLog.record(decisions)
     }
 
     @MainActor

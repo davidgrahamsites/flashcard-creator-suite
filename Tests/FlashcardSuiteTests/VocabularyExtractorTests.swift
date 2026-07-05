@@ -88,6 +88,37 @@ final class VocabularyExtractorTests: XCTestCase {
         XCTAssertEqual(terms, [])
     }
 
+    func testFiltersInstructionAndFragmentLinesFromVocabularySection() {
+        let text = """
+        Vocabulary
+        photosynthesis
+        Look at the picture
+        chlorophyll
+        one of the plants
+        water cycle
+        """
+
+        let terms = VocabularyExtractor.extractCandidates(from: text).map(\.term)
+
+        XCTAssertEqual(terms, ["photosynthesis", "chlorophyll", "water cycle"])
+    }
+
+    func testKeepsSingleFunctionWordSpellingEntries() {
+        // Spelling lists deliberately include closed-class words; single entries
+        // must survive the part-of-speech filter.
+        let text = """
+        Week 3 Spelling Words
+        because
+        the
+        was
+        friend
+        """
+
+        let terms = VocabularyExtractor.extractCandidates(from: text).map(\.term)
+
+        XCTAssertEqual(terms, ["because", "the", "was", "friend"])
+    }
+
     func testDetectsOCRLineWithKeyWordsPrefixAndCommaList() {
         let text = """
         Key Words summer, hot, sun, fan, hat, ice cream, water
