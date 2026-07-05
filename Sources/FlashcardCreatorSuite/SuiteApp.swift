@@ -31,7 +31,9 @@ struct FlashcardCreatorSuiteApp: App {
 /// activation screen until a valid license certificate is present for this
 /// device, then hands off to `AppShell()`.
 private struct LicensedRootView: View {
-    @State private var status: LicenseStatus = .notActivated
+    // Seeded from the stored certificate so licensed users never see a
+    // one-frame activation flash before .onAppear runs.
+    @State private var status: LicenseStatus = SuiteLicense.shared.currentStatus()
 
     var body: some View {
         Group {
@@ -74,6 +76,15 @@ private struct ActivationView: View {
     private var isActivating: Bool {
         if case .activating = state { return true }
         return false
+    }
+
+    /// Mirrors `LicenseClient`'s key normalization (uppercase, strip
+    /// dashes/whitespace, strip the "GGA" prefix). The activation state
+    /// machine keeps the button disabled until this is ≥15 chars.
+    private var isKeyLongEnough: Bool {
+        var stripped = key.uppercased().filter { !$0.isWhitespace && $0 != "-" }
+        if stripped.hasPrefix("GGA") { stripped.removeFirst(3) }
+        return stripped.count >= 15
     }
 
     var body: some View {
@@ -129,15 +140,14 @@ private struct ActivationView: View {
             Button("Activate", action: activate)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(isActivating || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isActivating || !isKeyLongEnough)
         }
         .padding(32)
     }
 
     private func activate() {
-        guard !isActivating else { return }
+        guard !isActivating, isKeyLongEnough else { return }
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
 
         state = .activating
         Task {
@@ -272,6 +282,7 @@ private struct LicenseWindowView: View {
     }
 
     private func deactivate() {
+        guard !isDeactivating else { return }
         isDeactivating = true
         errorMessage = nil
         Task {
