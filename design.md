@@ -3,10 +3,11 @@
 ## Navigation Flow
 The app follows a **hub-and-spoke pipeline** model:
 
-1. **Hub** (launcher) — Pipeline overview + three standalone tool cards.
+1. **Hub** (launcher) — Pipeline overview + four standalone tool cards.
 2. **Browser** — Import document → review words → search images → export flashcard PPT.
 3. **Extractor** — Import PPT → extract images → pick output folder.
 4. **Tiler** — Import image folder → set tile grid + orientation → live preview → export tiled PPT.
+5. **Math Tiler** (standalone only, not part of the chain) — Add images, set a per-image "Copies" count (1–16), live preview of each image's counting-game slide → export tiled PPT.
 
 **Chained flow:** Browser export → Extractor auto-opens → Extractor output → Tiler auto-opens → Tiler result + back to hub.
 
@@ -25,10 +26,11 @@ The app follows a **hub-and-spoke pipeline** model:
 
 ### Hub View: `HubView.swift` (Launcher)
 - **Hero card:** Pipeline overview (visual step indicator: 1→2→3 with arrows).
-- **Tool cards** (three columns):
+- **Tool cards** (2×2 grid):
   1. Browser card (import icon, description, "Open" button).
   2. Extractor card (extract icon, description, "Open" button).
   3. Tiler card (tile icon, description, "Open" button).
+  4. Math Tiler card (`number.square` icon, description, "Open" button) — standalone only, not part of the chained pipeline.
 - **Back navigation:** Grayed out on hub (no parent).
 - Clean macOS aesthetic, light/dark mode support.
 
@@ -56,6 +58,13 @@ The app follows a **hub-and-spoke pipeline** model:
 - **Preview pane:** Live grid preview (updates as settings change).
 - **Export button** → tiled PPT save dialog.
 - **Back button** → hub or previous stage.
+
+### Math Tiler Tool: `MathTilerView.swift` (standalone, hub only)
+- **Input:** Add Images… multi-select; each row shows thumbnail + filename + per-image "Copies" stepper/text field (1–16).
+- **Controls:** Orientation (portrait/landscape segmented picker).
+- **Preview pane:** Live counting-game slide for the selected (or first) image, using the exact `TiledPPTXExporter.countingGrid`/margin/gap placement math — updates on Copies change, orientation change, and selection change.
+- **Export button** → `TiledPPTXExporter.makeCountingPPTX` save dialog (default `counting_game.pptx`).
+- Not wired into the chained pipeline; opened only from its hub card.
 
 ## Layout Details
 

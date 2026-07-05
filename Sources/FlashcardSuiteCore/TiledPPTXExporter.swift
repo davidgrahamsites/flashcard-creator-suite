@@ -96,12 +96,119 @@ public enum TiledPPTXExporterError: LocalizedError {
     }
 }
 
+/// One counting-game slide: an image tiled `copies` times so a kid can count
+/// the objects on the slide. Ported from "Math Game Picture Tiler" (Python/PyQt6).
+public struct CountingSlide: Sendable {
+    public let imageData: Data
+    /// Clamped 1...16 by `makeCountingPPTX`, matching the original app's spinbox range.
+    public let copies: Int
+
+    public init(imageData: Data, copies: Int) {
+        self.imageData = imageData
+        self.copies = copies
+    }
+}
+
+extension TiledPPTXExporter {
+    /// Preset counting-game grid (rows, cols) for n copies, matching the Python
+    /// original's `calculate_grid_layout`: 1->(1,1), 2->(1,2), 3->(1,3), 4->(2,2),
+    /// 5-6->(2,3), 7-9->(3,3), 10-12->(3,4), 13-16->(4,4); beyond that, a
+    /// roughly square grid via ceil(sqrt(n)).
+    public static func countingGrid(copies: Int) -> (rows: Int, cols: Int) {
+        let n = max(1, copies)
+        switch n {
+        case 1:
+            return (1, 1)
+        case 2:
+            return (1, 2)
+        case 3:
+            return (1, 3)
+        case 4:
+            return (2, 2)
+        case 5, 6:
+            return (2, 3)
+        case 7...9:
+            return (3, 3)
+        case 10...12:
+            return (3, 4)
+        case 13...16:
+            return (4, 4)
+        default:
+            let cols = Int(ceil(sqrt(Double(n))))
+            let rows = Int(ceil(Double(n) / Double(cols)))
+            return (rows: rows, cols: cols)
+        }
+    }
+
+    /// One slide per `CountingSlide`, each holding its own `copies` count of
+    /// that image in a `countingGrid` layout with 0.25in margins around the
+    /// slide and 0.1in gaps between cells, aspect-fit and centered per cell.
+    public static func makeCountingPPTX(
+        slides: [CountingSlide],
+        orientation: PowerPointSlideOrientation
+    ) throws -> Data {
+        guard !slides.isEmpty else {
+            throw TiledPPTXExporterError.noImages
+        }
+
+        let normalizedSlides = slides.map { slide -> (data: Data, ext: String, width: Int, height: Int, copies: Int) in
+            let (normData, ext) = normalizedImageData(slide.imageData)
+            let size = imagePixelSize(from: normData)
+            let copies = min(16, max(1, slide.copies))
+            return (normData, ext, size.width, size.height, copies)
+        }
+
+        let archive = try Archive(accessMode: .create)
+
+        try addXML(contentTypesXML(slideCount: normalizedSlides.count), path: "[Content_Types].xml", to: archive)
+        try addXML(packageRelationshipsXML(), path: "_rels/.rels", to: archive)
+        try addXML(corePropertiesXML(), path: "docProps/core.xml", to: archive)
+        try addXML(appPropertiesXML(slideCount: normalizedSlides.count, orientation: orientation), path: "docProps/app.xml", to: archive)
+
+        try addXML(presentationXML(slideCount: normalizedSlides.count, orientation: orientation), path: "ppt/presentation.xml", to: archive)
+        try addXML(presentationRelationshipsXML(slideCount: normalizedSlides.count), path: "ppt/_rels/presentation.xml.rels", to: archive)
+        try addXML(slideMasterXML(), path: "ppt/slideMasters/slideMaster1.xml", to: archive)
+        try addXML(slideMasterRelationshipsXML(), path: "ppt/slideMasters/_rels/slideMaster1.xml.rels", to: archive)
+        try addXML(slideLayoutXML(), path: "ppt/slideLayouts/slideLayout1.xml", to: archive)
+        try addXML(slideLayoutRelationshipsXML(), path: "ppt/slideLayouts/_rels/slideLayout1.xml.rels", to: archive)
+        try addXML(themeXML(), path: "ppt/theme/theme1.xml", to: archive)
+
+        for (offset, slide) in normalizedSlides.enumerated() {
+            let index = offset + 1
+            let imagePath = "ppt/media/image\(index).\(slide.ext)"
+            try addFile(slide.data, path: imagePath, to: archive)
+
+            let grid = countingGrid(copies: slide.copies)
+            let frames = countingFrames(
+                copies: slide.copies,
+                grid: grid,
+                imageWidth: slide.width,
+                imageHeight: slide.height,
+                orientation: orientation
+            )
+            try addXML(
+                slideXML(frames: frames, imageRelationshipId: "rId2"),
+                path: "ppt/slides/slide\(index).xml",
+                to: archive
+            )
+            try addXML(slideRelationshipsXML(imageFileName: "image\(index).\(slide.ext)"), path: "ppt/slides/_rels/slide\(index).xml.rels", to: archive)
+        }
+
+        guard let data = archive.data else {
+            throw TiledPPTXExporterError.archiveCreationFailed
+        }
+        return data
+    }
+}
+
 // MARK: - Layout
 
 private extension TiledPPTXExporter {
     static let slideWidthEMU = 7_772_400
     static let slideHeightEMU = 10_058_400
     static let paddingEMU = 182_880 // 0.2in * 914400 EMU/inch
+    static let countingMarginEMU = 228_600 // 0.25in * 914400 EMU/inch
+    static let countingGapEMU = 91_440 // 0.1in * 914400 EMU/inch
 
     struct TileFrame {
         let x: Int
@@ -155,6 +262,61 @@ private extension TiledPPTXExporter {
                     TileFrame(
                         x: Int(x.rounded()),
                         y: Int(y.rounded()),
+                        width: max(1, Int(fittedWidth.rounded())),
+                        height: max(1, Int(fittedHeight.rounded()))
+                    )
+                )
+            }
+        }
+        return frames
+    }
+
+    /// Row-major frames for the first `copies` cells of the grid, sized with
+    /// a fixed 0.25in margin around the slide and 0.1in gaps between cells,
+    /// image aspect-fit and centered inside its cell. Matches the Python
+    /// original's `create_presentation` layout math exactly.
+    static func countingFrames(
+        copies: Int,
+        grid: (rows: Int, cols: Int),
+        imageWidth: Int,
+        imageHeight: Int,
+        orientation: PowerPointSlideOrientation
+    ) -> [TileFrame] {
+        let slide = slideSize(for: orientation)
+        let rows = grid.rows
+        let cols = grid.cols
+        let margin = Double(countingMarginEMU)
+        let gap = Double(countingGapEMU)
+        let availableWidth = Double(slide.width) - (2 * margin) - (Double(cols - 1) * gap)
+        let availableHeight = Double(slide.height) - (2 * margin) - (Double(rows - 1) * gap)
+        let cellWidth = availableWidth / Double(cols)
+        let cellHeight = availableHeight / Double(rows)
+        let imgWidth = max(1.0, Double(imageWidth))
+        let imgHeight = max(1.0, Double(imageHeight))
+        let aspect = imgWidth / imgHeight
+
+        // Width-first fit, matching calculate_fitted_dimensions.
+        var fittedWidth = cellWidth
+        var fittedHeight = fittedWidth / aspect
+        if fittedHeight > cellHeight {
+            fittedHeight = cellHeight
+            fittedWidth = fittedHeight * aspect
+        }
+
+        var frames: [TileFrame] = []
+        frames.reserveCapacity(copies)
+        outer: for row in 0..<rows {
+            for col in 0..<cols {
+                let index = (row * cols) + col
+                guard index < copies else { break outer }
+                let cellLeft = margin + (Double(col) * (cellWidth + gap))
+                let cellTop = margin + (Double(row) * (cellHeight + gap))
+                let left = cellLeft + ((cellWidth - fittedWidth) / 2)
+                let top = cellTop + ((cellHeight - fittedHeight) / 2)
+                frames.append(
+                    TileFrame(
+                        x: Int(left.rounded()),
+                        y: Int(top.rounded()),
                         width: max(1, Int(fittedWidth.rounded())),
                         height: max(1, Int(fittedHeight.rounded()))
                     )

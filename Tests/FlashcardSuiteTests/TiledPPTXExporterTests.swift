@@ -124,6 +124,91 @@ final class TiledPPTXExporterTests: XCTestCase {
             try TiledPPTXExporter.makeTiledPPTX(images: [], tilesPerSlide: 4, orientation: .portrait)
         )
     }
+
+    // MARK: - countingGrid
+
+    func testCountingGridPresetTable() {
+        let expectations: [(copies: Int, rows: Int, cols: Int)] = [
+            (1, 1, 1),
+            (2, 1, 2),
+            (3, 1, 3),
+            (4, 2, 2),
+            (5, 2, 3),
+            (6, 2, 3),
+            (7, 3, 3),
+            (9, 3, 3),
+            (10, 3, 4),
+            (12, 3, 4),
+            (13, 4, 4),
+            (16, 4, 4),
+            (20, 4, 5)
+        ]
+
+        for expectation in expectations {
+            let grid = TiledPPTXExporter.countingGrid(copies: expectation.copies)
+            XCTAssertEqual(grid.rows, expectation.rows, "rows for \(expectation.copies) copies")
+            XCTAssertEqual(grid.cols, expectation.cols, "cols for \(expectation.copies) copies")
+        }
+    }
+
+    // MARK: - makeCountingPPTX structure
+
+    func testMakesOneSlidePerCountingSlideWithItsOwnCopyCount() throws {
+        let imageA = try makeTestPNG(width: 4, height: 4) { _, _ in .systemBlue }
+        let imageB = try makeTestPNG(width: 6, height: 3) { _, _ in .systemRed }
+
+        let data = try TiledPPTXExporter.makeCountingPPTX(
+            slides: [
+                CountingSlide(imageData: imageA, copies: 3),
+                CountingSlide(imageData: imageB, copies: 5)
+            ],
+            orientation: .landscape
+        )
+        let archive = try Archive(data: data, accessMode: .read)
+
+        XCTAssertNotNil(archive["ppt/slides/slide1.xml"])
+        XCTAssertNotNil(archive["ppt/slides/slide2.xml"])
+        XCTAssertNil(archive["ppt/slides/slide3.xml"])
+
+        let slide1XML = try String(decoding: archive.data(for: "ppt/slides/slide1.xml"), as: UTF8.self)
+        let slide2XML = try String(decoding: archive.data(for: "ppt/slides/slide2.xml"), as: UTF8.self)
+        XCTAssertEqual(slide1XML.occurrenceCount(of: "<p:pic"), 3)
+        XCTAssertEqual(slide2XML.occurrenceCount(of: "<p:pic"), 5)
+
+        XCTAssertNotNil(archive["ppt/media/image1.png"])
+        XCTAssertNotNil(archive["ppt/media/image2.png"])
+        XCTAssertNil(archive["ppt/media/image3.png"])
+    }
+
+    // MARK: - Counting clamping
+
+    func testCountingCopiesZeroBehavesAsOne() throws {
+        let image = try makeTestPNG(width: 2, height: 2) { _, _ in .systemBlue }
+        let data = try TiledPPTXExporter.makeCountingPPTX(
+            slides: [CountingSlide(imageData: image, copies: 0)],
+            orientation: .portrait
+        )
+        let archive = try Archive(data: data, accessMode: .read)
+        let slideXML = try String(decoding: archive.data(for: "ppt/slides/slide1.xml"), as: UTF8.self)
+        XCTAssertEqual(slideXML.occurrenceCount(of: "<p:pic"), 1)
+    }
+
+    func testCountingCopiesNinetyNineClampsToSixteen() throws {
+        let image = try makeTestPNG(width: 2, height: 2) { _, _ in .systemBlue }
+        let data = try TiledPPTXExporter.makeCountingPPTX(
+            slides: [CountingSlide(imageData: image, copies: 99)],
+            orientation: .portrait
+        )
+        let archive = try Archive(data: data, accessMode: .read)
+        let slideXML = try String(decoding: archive.data(for: "ppt/slides/slide1.xml"), as: UTF8.self)
+        XCTAssertEqual(slideXML.occurrenceCount(of: "<p:pic"), 16)
+    }
+
+    func testCountingEmptySlidesThrows() {
+        XCTAssertThrowsError(
+            try TiledPPTXExporter.makeCountingPPTX(slides: [], orientation: .portrait)
+        )
+    }
 }
 
 private extension Archive {

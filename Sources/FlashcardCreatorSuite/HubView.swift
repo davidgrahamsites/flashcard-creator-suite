@@ -12,7 +12,7 @@ struct HubView: View {
                 HeroCard { pipeline.startChain() }
                     .frame(maxWidth: 720)
 
-                HStack(alignment: .top, spacing: 18) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)], spacing: 18) {
                     ToolCard(
                         icon: "photo.on.rectangle.angled",
                         title: "Image Browser",
@@ -30,6 +30,12 @@ struct HubView: View {
                         title: "PPT Image Tiler",
                         subtitle: "Tile copies of each image onto print-ready slides.",
                         action: { pipeline.openTool(.tiler) }
+                    )
+                    ToolCard(
+                        icon: "number.square",
+                        title: "Math Game Tiler",
+                        subtitle: "Counting-game slides: N copies of each picture.",
+                        action: { pipeline.openTool(.mathTiler) }
                     )
                 }
                 .frame(maxWidth: 900)

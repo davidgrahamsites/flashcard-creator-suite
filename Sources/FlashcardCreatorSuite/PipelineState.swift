@@ -6,6 +6,7 @@ enum SuiteStage: Hashable {
     case browser
     case extractor
     case tiler
+    case mathTiler
 }
 
 /// Shared navigation + handoff state for the hub and its three tools.

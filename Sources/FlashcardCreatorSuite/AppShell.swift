@@ -31,6 +31,9 @@ struct AppShell: View {
             case .tiler:
                 TilerView()
                     .environmentObject(pipeline)
+            case .mathTiler:
+                MathTilerView()
+                    .environmentObject(pipeline)
             }
         }
     }
