@@ -273,8 +273,9 @@ private extension TiledPPTXExporter {
 
     /// Row-major frames for the first `copies` cells of the grid, sized with
     /// a fixed 0.25in margin around the slide and 0.1in gaps between cells,
-    /// image aspect-fit and centered inside its cell. Matches the Python
-    /// original's `create_presentation` layout math exactly.
+    /// image aspect-fit and centered inside its cell. Uses the Python
+    /// original's `create_presentation` layout formulas on the suite's
+    /// Letter (8.5x11in) slide size.
     static func countingFrames(
         copies: Int,
         grid: (rows: Int, cols: Int),

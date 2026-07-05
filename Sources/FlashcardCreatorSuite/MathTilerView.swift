@@ -7,8 +7,9 @@ import UniformTypeIdentifiers
 /// its own per-image "Copies" count (1-16), and exports one slide per image
 /// holding that many copies so a kid can count the objects on the slide.
 /// Left column: controls + per-image copies. Right: a live preview of the
-/// selected image's slide using the exact placement math the exporter uses -
-/// the original Python/PyQt6 app had no live preview at all.
+/// selected image's slide using the exact placement math the exporter uses
+/// on the suite's Letter (8.5x11in) slides - the original Python/PyQt6 app
+/// had no live preview at all.
 struct MathTilerView: View {
     @EnvironmentObject private var pipeline: PipelineState
 
@@ -151,8 +152,8 @@ struct MathTilerView: View {
         VStack {
             if let selectedImage {
                 GeometryReader { geo in
-                    let aspect: CGFloat = orientation == .landscape ? 10.0 / 7.5 : 7.5 / 10.0
-                    let slideSize = fittedSlideSize(in: geo.size, aspect: aspect)
+                    let inches = CountingSlideInches.size(for: orientation)
+                    let slideSize = fittedSlideSize(in: geo.size, aspect: inches.width / inches.height)
 
                     ZStack {
                         RoundedRectangle(cornerRadius: 6)
@@ -263,10 +264,24 @@ struct MathTileItem: Identifiable, Equatable {
     var copies: Int = 1
 }
 
+/// Letter slide dimensions in inches, matching `TiledPPTXExporter.slideSize(for:)`
+/// (8.5in = 7,772,400 EMU, 11in = 10,058,400 EMU).
+private enum CountingSlideInches {
+    static let longSide: CGFloat = 11
+    static let shortSide: CGFloat = 8.5
+
+    static func size(for orientation: PowerPointSlideOrientation) -> CGSize {
+        orientation == .landscape
+            ? CGSize(width: longSide, height: shortSide)
+            : CGSize(width: shortSide, height: longSide)
+    }
+}
+
 /// Renders the counting-game grid for one slide, matching
 /// `TiledPPTXExporter.countingGrid` and its 0.25in margin / 0.1in gap
-/// placement math exactly (scaled from real inches to the preview's points),
-/// with one common aspect-fit size for every copy on the slide.
+/// placement math on the exporter's Letter (8.5x11in) slide exactly (scaled
+/// from real inches to the preview's points), with one common aspect-fit
+/// size for every copy on the slide.
 private struct CountingGridPreview: View {
     let imageURL: URL
     let copies: Int
@@ -280,7 +295,7 @@ private struct CountingGridPreview: View {
     }
 
     private var slideInches: CGSize {
-        orientation == .landscape ? CGSize(width: 10, height: 7.5) : CGSize(width: 7.5, height: 10)
+        CountingSlideInches.size(for: orientation)
     }
 
     var body: some View {

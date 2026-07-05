@@ -180,6 +180,36 @@ final class TiledPPTXExporterTests: XCTestCase {
         XCTAssertNil(archive["ppt/media/image3.png"])
     }
 
+    // MARK: - Counting orientation / slide size
+
+    func testCountingPortraitSlideDimensionsMatchLetterEMUConstants() throws {
+        let image = try makeTestPNG(width: 2, height: 2) { _, _ in .systemBlue }
+        let data = try TiledPPTXExporter.makeCountingPPTX(
+            slides: [CountingSlide(imageData: image, copies: 1)],
+            orientation: .portrait
+        )
+        let archive = try Archive(data: data, accessMode: .read)
+
+        let presentationXML = try String(decoding: archive.data(for: "ppt/presentation.xml"), as: UTF8.self)
+        XCTAssertTrue(presentationXML.contains("cx=\"7772400\""))
+        XCTAssertTrue(presentationXML.contains("cy=\"10058400\""))
+        XCTAssertTrue(presentationXML.contains("type=\"letter\""))
+    }
+
+    func testCountingLandscapeSlideDimensionsMatchLetterEMUConstants() throws {
+        let image = try makeTestPNG(width: 2, height: 2) { _, _ in .systemGreen }
+        let data = try TiledPPTXExporter.makeCountingPPTX(
+            slides: [CountingSlide(imageData: image, copies: 1)],
+            orientation: .landscape
+        )
+        let archive = try Archive(data: data, accessMode: .read)
+
+        let presentationXML = try String(decoding: archive.data(for: "ppt/presentation.xml"), as: UTF8.self)
+        XCTAssertTrue(presentationXML.contains("cx=\"10058400\""))
+        XCTAssertTrue(presentationXML.contains("cy=\"7772400\""))
+        XCTAssertTrue(presentationXML.contains("type=\"letter\""))
+    }
+
     // MARK: - Counting clamping
 
     func testCountingCopiesZeroBehavesAsOne() throws {
