@@ -2,24 +2,26 @@
 
 ## Current Implementation
 
-### Licensing (Ed25519 Machine Activation)
-**Status:** Production-ready, non-breakable by reverse engineering.
+### Licensing (Good Gary Apps License Server Activation)
+**Status:** Production-ready. Server-issued, short-lived signed certificates instead of an offline machine-locked key.
 
-- **Algorithm:** Ed25519 (NIST-approved, NSA Suite B).
-- **Verification:** `Sources/FlashcardSuiteCore/LicenseVerifier.swift`.
-- **Public key (embedded):** `T9N5BJyrn6bEWPxSixZ3v8bscvg+g6dSAjm2dkoPOBs=`.
-- **Private key:** Held by ClipartBrowser repo keygen (never shipped, gitignored).
+- **Server:** `https://license.goodgaryapps.com` (HTTPS only, no plaintext fallback).
+- **Product code:** `flashcard_creator_suite_mac`.
+- **Client:** `Sources/FlashcardCreatorSuite/Licensing/LicenseClient.swift` (single-file, dependency-free copy of the reference client; see file header for the one local deviation — `activate()` also returns `machinesUsed`/`machineQuota` for the "device N of Q" UI).
+- **App wrapper:** `Sources/FlashcardCreatorSuite/Licensing/SuiteLicense.swift` binds the client to the product config above.
+- **Algorithm:** Ed25519 (server signs a short-lived certificate; app verifies locally with the embedded public key `MCowBQYDK2VwAyEA8TR62muVILf9TRKDSvkebAzmPvU55qEQ7xjPQ5xAhq8=`).
 - **Process:**
-  1. App computes machine fingerprint (Hardware UUID + MAC address, hashed).
-  2. Developer signs fingerprint with private key via ClipartKeygen.app.
-  3. Customer enters 64-character signature in activation screen.
-  4. App verifies signature using embedded public key.
-  5. If valid, app sets `UserDefaults` flag + unlocks.
-  6. **No network call, no call-home, offline forever.**
+  1. Customer enters their license key in the activation screen (no email field, no fingerprint shown to the user).
+  2. App fingerprints the device locally (UUID + IOPlatformUUID, SHA-256, never displayed) and calls `POST /api/v1/activate`.
+  3. Server returns a signed certificate; the app verifies it locally and stores it (0600 permissions) in Application Support.
+  4. On each launch, the app silently calls `checkInIfNeeded()` in the background — it only contacts the server once the certificate's check-in window has passed, and never blocks the UI.
+  5. **Offline grace:** if the server is unreachable at check-in time, the app fails open and keeps working until the certificate's `expires_at` (set by the server's policy grace period).
+  6. **Revocation:** a license stops working by the server not renewing the certificate at the next check-in (revoked/refunded/suspended/canceled all return a terminal error that locks the app on next contact) — there is no local "kill switch," it's enforced server-side.
+  7. No machine fingerprint or raw key is ever shown to the user; the License window (see below) only shows a masked key (`GGA-XXXX…last4`).
 
-**Security:** Forgery-resistant (attacker needs private key). Hard-block on launch (activation before UI).
+**Security:** Forgery-resistant (attacker needs the server's Ed25519 private key, held only by the License Key Server). HTTPS only. Hard-block on launch (activation before UI) with fail-open grace so a transient outage never locks out an already-activated customer.
 
-**Risk:** If private key leaks, all key generation is compromised. **Back up `licensing/private.pem` securely.**
+**License management:** App menu → License… opens a small window showing status, masked key, and a "Deactivate This Device" button (frees a device slot on the customer's license).
 
 ### Image Search (Embedded Web View, Browser Stage Only)
 **Status:** Safe, relies on third-party services.
@@ -59,10 +61,11 @@
 - Extracted vocabulary words (in-memory, not saved).
 - Downloaded images (trimmed + upscaled in memory).
 - Exported PPTX files (written only where user chooses).
-- License activation key (stored in UserDefaults, never transmitted).
+- License certificate (stored in Application Support, 0600 permissions; only the masked key is shown to the user).
 
 ### What Leaves the Machine
 - **Browser stage only:** Search queries + image downloads to Google/Baidu/Bing/Yandex (user initiates).
+- **Licensing:** Activation, periodic check-in, and deactivation calls to `license.goodgaryapps.com` (HTTPS).
 - **No telemetry, no analytics, no crash reports.**
 - **Data Bus:** Fire-and-forget POST to localhost (on-device App Opener Hub only, never remote).
 
@@ -70,9 +73,8 @@
 
 ### High Priority
 1. **Code sign & notarize** before any public release (required for Gatekeeper).
-2. **Back up private key** securely (encrypt, store offline USB).
-3. **Test with sandboxing** (enable entitlements before App Store submission).
-4. **Add image-licensing disclaimer** in activation screen or settings.
+2. **Test with sandboxing** (enable entitlements before App Store submission).
+3. **Add image-licensing disclaimer** in activation screen or settings.
 
 ### Medium Priority
 1. **Input validation:** Hard caps on file size (100 MB documents, 50 MB images).
@@ -92,8 +94,9 @@
 
 ## Testing Security
 ```sh
-swift test                    # License verification + import robustness
+swift test                    # Import/export/vocabulary robustness
 ./scripts/package-app.sh release   # Code sign + package
+# Manual: Activate/deactivate a real license against license.goodgaryapps.com
 # Manual: Import malformed DOCX, verify graceful error + recovery
 # Manual: Open exported PPTX in PowerPoint, verify no external refs
 ```

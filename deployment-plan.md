@@ -45,12 +45,21 @@ Build output:
 - **Status:** Not yet submitted. Requires signing, notarization, privacy label.
 
 ## License Key Distribution
-- **System:** Ed25519 machine-lock (same as ClipartBrowser).
-- **Keygen:** Use existing `ClipartBrowser/ClipartKeygen.app` or build from ClipartBrowser sources.
-- **Workflow:**
-  1. Customer provides Machine ID from Flashcard Creator Suite activation screen.
-  2. Developer runs Keygen, signs Machine ID with private key, returns 64-char signature.
-  3. Customer pastes signature; app verifies (no network call).
+- **System:** Good Gary Apps License Server (`https://license.goodgaryapps.com`), product code `flashcard_creator_suite_mac`.
+- **Normal path — Stripe purchase:** keys are sold via Stripe. The Stripe price's metadata (`gga_product_code = flashcard_creator_suite_mac`) is mapped to a license policy in the server's admin dashboard; a successful purchase auto-generates and emails the license key with zero manual steps. See `~/Apps/License Key Server/INTEGRATION.md` for the onboarding recipe (policy → product → price mapping).
+- **Customer workflow:** customer receives the key by email, pastes it into the in-app activation screen; the app activates against the server directly (no developer involvement, no network call needed for anything except activate/check-in/deactivate).
+
+### Comp / giveaway licenses (admin)
+For support cases, reviewers, or giveaways, mint a license directly without a Stripe purchase:
+
+```bash
+curl -s -X POST https://license.goodgaryapps.com/admin/licenses \
+  -H "Authorization: Bearer $GGA_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"product_code":"flashcard_creator_suite_mac","email":"<recipient>"}'
+```
+
+Returns `{"license_key": "GGA-...", ...}`. The key is emailed to `<recipient>` by the server and can be revoked at any time from the admin dashboard's Licenses tab (or via the admin API) — revocation takes effect the next time the customer's app checks in.
 
 ## Release Workflow
 1. Bump version in `Package.swift`.
@@ -63,7 +72,7 @@ Build output:
 ## Testing Before Release
 1. **Unit tests:** `swift test` (document import, vocabulary extraction, PPTX export, tiling logic).
 2. **Integration:** Package `.app`, test full workflow on clean Mac (import → image search → export → extract → tile).
-3. **Licensing:** Generate key with Keygen, activate on fresh machine fingerprint, verify unlock.
+3. **Licensing:** Mint a test license via the admin API, activate a fresh install against `license.goodgaryapps.com`, verify unlock, check-in, and deactivate.
 4. **Export verification:** Open PowerPoint in Keynote, PowerPoint, Google Slides; verify layout, images, labels.
 
 ## Current Gaps Before 1.0

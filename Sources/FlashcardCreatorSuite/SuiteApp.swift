@@ -12,6 +12,7 @@ struct FlashcardCreatorSuiteApp: App {
         }
         .commands {
             UpscalerPreviewCommands()
+            LicenseCommands()
         }
 
         Window("Upscaler Preview", id: UpscalerPreviewView.windowID) {
@@ -19,20 +20,41 @@ struct FlashcardCreatorSuiteApp: App {
                 .environmentObject(UpscalerPreviewCenter.shared)
                 .frame(minWidth: 760, minHeight: 520)
         }
+
+        Window("License", id: LicenseWindowView.windowID) {
+            LicenseWindowView()
+        }
     }
 }
 
-/// Hard-blocks the app behind a one-per-computer license. Shows the activation
-/// screen until a key valid for this machine is entered.
+/// Hard-blocks the app behind License Key Server activation. Shows the
+/// activation screen until a valid license certificate is present for this
+/// device, then hands off to `AppShell()`.
 private struct LicensedRootView: View {
-    @State private var licensed = AppLicense.current.isLicensed
+    @State private var status: LicenseStatus = .notActivated
 
     var body: some View {
-        if licensed {
-            AppShell().frame(minWidth: 980, minHeight: 680)
-        } else {
-            ActivationView { licensed = true }
-                .frame(minWidth: 560, minHeight: 380)
+        Group {
+            switch status {
+            case .licensed, .checkInDue:
+                AppShell()
+                    .frame(minWidth: 980, minHeight: 680)
+            case .notActivated, .invalid:
+                ActivationView { status = SuiteLicense.shared.currentStatus() }
+                    .frame(minWidth: 560, minHeight: 380)
+            }
+        }
+        .onAppear {
+            status = SuiteLicense.shared.currentStatus()
+            switch status {
+            case .licensed, .checkInDue:
+                // Fire-and-forget: fails open on any error, never blocks the UI.
+                Task {
+                    status = await SuiteLicense.shared.checkInIfNeeded()
+                }
+            case .notActivated, .invalid:
+                break
+            }
         }
     }
 }
@@ -40,7 +62,19 @@ private struct LicensedRootView: View {
 private struct ActivationView: View {
     let onActivated: () -> Void
     @State private var key = ""
-    @State private var error: String?
+    @State private var state: ActivationState = .idle
+
+    private enum ActivationState: Equatable {
+        case idle
+        case activating
+        case success(machinesUsed: Int, machineQuota: Int)
+        case error(message: String, rawCode: String?)
+    }
+
+    private var isActivating: Bool {
+        if case .activating = state { return true }
+        return false
+    }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -49,50 +83,89 @@ private struct ActivationView: View {
                 .foregroundStyle(.tint)
             Text("Activate Flashcard Creator Suite")
                 .font(.title2.bold())
-            Text("This copy is licensed to one computer. Send the Machine ID below to the developer to receive your activation key.")
+            Text("Enter the license key you received by email. It's licensed to this device.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 440)
 
-            GroupBox("Machine ID") {
-                HStack {
-                    Text(AppLicense.current.machineFingerprint)
-                        .font(.system(.title3, design: .monospaced))
-                        .textSelection(.enabled)
-                    Spacer()
-                    Button("Copy") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(AppLicense.current.machineFingerprint, forType: .string)
+            GroupBox("License Key") {
+                TextField("GGA-XXXX-XXXX-XXXX", text: $key)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(isActivating)
+                    .onSubmit(activate)
+                    .onChange(of: key) { _, newValue in
+                        let upper = newValue.uppercased()
+                        if upper != newValue { key = upper }
                     }
-                }
-                .padding(6)
+                    .padding(6)
             }
             .frame(maxWidth: 440)
 
-            TextField("Paste your activation key", text: $key, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(2...4)
+            switch state {
+            case .idle:
+                EmptyView()
+            case .activating:
+                ProgressView()
+                    .controlSize(.small)
+            case .success(let machinesUsed, let machineQuota):
+                Text("Activated — device \(machinesUsed) of \(machineQuota)")
+                    .font(.callout.bold())
+                    .foregroundStyle(.green)
+            case .error(let message, let rawCode):
+                VStack(spacing: 4) {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                    if let rawCode {
+                        Text(rawCode)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 .frame(maxWidth: 440)
-                .onSubmit(activate)
-
-            if let error {
-                Text(error).font(.caption).foregroundStyle(.red)
             }
 
             Button("Activate", action: activate)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isActivating || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(32)
     }
 
     private func activate() {
-        if AppLicense.current.activate(key) {
-            onActivated()
-        } else {
-            error = "That key isn't valid for this computer."
+        guard !isActivating else { return }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        state = .activating
+        Task {
+            do {
+                let result = try await SuiteLicense.shared.activate(licenseKey: trimmed)
+                state = .success(machinesUsed: result.machinesUsed, machineQuota: result.machineQuota)
+                try? await Task.sleep(for: .seconds(1))
+                onActivated()
+            } catch {
+                let mapped = Self.mapError(error)
+                state = .error(message: mapped.message, rawCode: mapped.rawCode)
+            }
         }
+    }
+
+    private static func mapError(_ error: Error) -> (message: String, rawCode: String?) {
+        if let licenseError = error as? LicenseError {
+            switch licenseError {
+            case .server(let status, let code):
+                return (
+                    licenseError.errorDescription ?? "Something went wrong talking to the license server. Please try again later.",
+                    "status \(status), code: \(code)"
+                )
+            default:
+                return (licenseError.errorDescription ?? "Something went wrong. Please try again.", nil)
+            }
+        }
+        return ("Something went wrong. Please try again.", error.localizedDescription)
     }
 }
 
@@ -105,6 +178,110 @@ private struct UpscalerPreviewCommands: Commands {
                 openWindow(id: UpscalerPreviewView.windowID)
             }
             .keyboardShortcut("u", modifiers: [.command, .shift])
+        }
+    }
+}
+
+private struct LicenseCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("License…") {
+                openWindow(id: LicenseWindowView.windowID)
+            }
+        }
+    }
+}
+
+private struct LicenseWindowView: View {
+    static let windowID = "license"
+
+    @State private var status: LicenseStatus = SuiteLicense.shared.currentStatus()
+    @State private var isDeactivating = false
+    @State private var showConfirm = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(SuiteLicense.productDisplayName)
+                .font(.title3.bold())
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("Status", value: statusLine)
+                    LabeledContent("License Key", value: SuiteLicense.shared.maskedLicenseKey ?? "—")
+                }
+                .padding(6)
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            Spacer()
+
+            Button(role: .destructive) {
+                showConfirm = true
+            } label: {
+                if isDeactivating {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("Deactivate This Device")
+                }
+            }
+            .disabled(isDeactivating || !isLicensedNow)
+            .confirmationDialog(
+                "Deactivate this device?",
+                isPresented: $showConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Deactivate", role: .destructive) { deactivate() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This frees up a device slot on your license. You'll need to re-activate to use \(SuiteLicense.productDisplayName) again.")
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 380, minHeight: 260)
+        .onAppear { status = SuiteLicense.shared.currentStatus() }
+    }
+
+    private var isLicensedNow: Bool {
+        switch status {
+        case .licensed, .checkInDue:
+            return true
+        case .notActivated, .invalid:
+            return false
+        }
+    }
+
+    private var statusLine: String {
+        switch status {
+        case .licensed:
+            return "Licensed on this device"
+        case .checkInDue:
+            return "Licensed on this device (check-in due)"
+        case .notActivated:
+            return "Not activated"
+        case .invalid(let reason):
+            return reason
+        }
+    }
+
+    private func deactivate() {
+        isDeactivating = true
+        errorMessage = nil
+        Task {
+            do {
+                try await SuiteLicense.shared.deactivate()
+                status = SuiteLicense.shared.currentStatus()
+            } catch {
+                errorMessage = (error as? LicenseError)?.errorDescription ?? error.localizedDescription
+            }
+            isDeactivating = false
         }
     }
 }
