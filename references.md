@@ -4,7 +4,7 @@
 - **ClipartBrowser:** `/Users/appleadmin/Apps/ClipartBrowser` — Image Browser module foundation; license key system (Ed25519, machine-fingerprint).
 - **extractimage:** `/Users/appleadmin/Python/extractimage` — Image extraction logic; pull images from `.pptx`.
 - **PPT Image Tiler:** `/Users/appleadmin/Apps/PPT Image Tiler` — Tiling logic; grid layout, live preview.
-- **License Key Server:** `/Users/appleadmin/Apps/License Key Server` — Future: Replace machine-lock with Stripe + server-side validation.
+- **License Key Server:** `/Users/appleadmin/Apps/License Key Server` — live at https://license.goodgaryapps.com; the suite activates against it (product flashcard_creator_suite_mac).
 
 ## Apple Frameworks
 - **SwiftUI:** Native macOS UI (launcher, three tool tabs).

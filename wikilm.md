@@ -11,7 +11,7 @@ llm_memory/wiki/
 ├── index.md                      # Table of contents
 ├── log.md                        # Append-only changelog
 ├── architecture/
-│   ├── licensing.md              # Ed25519 machine-locked activation
+│   ├── licensing.md              # License Key Server activation (Ed25519 certificates)
 │   ├── pipeline-stages.md        # Hub → Browser → Extractor → Tiler flow
 │   ├── file-handoff.md           # State machine + file passing between stages
 │   ├── pptx-formats.md           # OOXML structure, embedded images
