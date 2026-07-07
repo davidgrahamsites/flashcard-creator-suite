@@ -1,113 +1,154 @@
-# UI Design Overview
+<!-- NATIVE ADAPTATION: this project is a native SwiftUI macOS app, not a web frontend. The
+DESIGN.md spec's frontmatter `components` sub-schema (backgroundColor/textColor/rounded/padding
+as CSS-like props) and the `.impeccable/design.json` sidecar (HTML/CSS snippets for a browser
+shadow-DOM live panel) assume a web rendering target that doesn't exist here — there is no
+browser, no CSP, no Stitch live panel for a compiled .app. Colors/typography/rounded/spacing
+tokens below are kept because they map cleanly to SwiftUI (Color roles, Font text styles, corner
+radius constants); `components` and the sidecar are omitted rather than faked. Navigation/view
+structure lives in architecture.md; this file is strictly the visual system. -->
+---
+name: Flashcard Creator Suite
+description: Native macOS pipeline app — word list to printable classroom flashcards in minutes.
+colors:
+  accent: "system accentColor (no custom AccentColor asset — resolves to the user's macOS system accent color, default blue)"
+  label-primary: "Color.primary (system label, dynamic light/dark)"
+  label-secondary: "Color.secondary (system secondary label, dynamic light/dark)"
+  label-tertiary: "Color.tertiary (system tertiary label, dynamic light/dark)"
+  surface-bar: ".bar material (title bar / top bar background)"
+  surface-window: ".background (system window background, dynamic light/dark)"
+  surface-elevated: ".regularMaterial (translucent panels: license window, hero card)"
+  status-success: "Color.green (export success, completed pipeline step)"
+  status-error: "Color.red (validation errors, failed export)"
+  status-warning: "Color.orange (rate-limit / caution states)"
+typography:
+  display:
+    fontFamily: "SF Pro (system default), some .system(size:weight:design: .rounded) for hero numerics"
+    fontSize: "26–48pt (custom sizes, hero/icon contexts only)"
+  title:
+    fontFamily: "SF Pro (system default)"
+    fontSize: ".largeTitle / .title2.bold() / .title3.bold()"
+  body:
+    fontFamily: "SF Pro (system default)"
+    fontSize: ".body (implicit default), .callout for secondary copy"
+  label:
+    fontFamily: "SF Mono for technical/monospaced values, SF Pro for UI labels"
+    fontSize: ".caption / .caption2, .monospacedDigit() for counters"
+rounded:
+  xs: "4pt"
+  sm: "6pt"
+  md: "8-10pt"
+  lg: "12-14pt"
+  xl: "18pt"
+spacing:
+  xs: "6pt"
+  sm: "8pt"
+  md: "12-14pt"
+  lg: "16-18pt"
+  xl: "20-24pt"
+  xxl: "32-40pt"
+---
 
-## Navigation Flow
-The app follows a **hub-and-spoke pipeline** model:
+# Design System: Flashcard Creator Suite
 
-1. **Hub** (launcher) — Pipeline overview + four standalone tool cards.
-2. **Browser** — Import document → review words → search images → export flashcard PPT.
-3. **Extractor** — Import PPT → extract images → pick output folder.
-4. **Tiler** — Import image folder → set tile grid + orientation → live preview → export tiled PPT.
-5. **Math Tiler** (standalone only, not part of the chain) — Add images, set a per-image "Copies" count (1–16), live preview of each image's counting-game slide → export tiled PPT.
+## 1. Overview
 
-**Chained flow:** Browser export → Extractor auto-opens → Extractor output → Tiler auto-opens → Tiler result + back to hub.
+**Creative North Star: "The Well-Made System Utility"**
 
-## Views (Actual SwiftUI Structure)
+This is a native macOS tool a busy ESL/language teacher reaches for between classes, not a creative app they linger in. Every screen exists to move one artifact — a word list — through a short, visible pipeline (Browser → Extractor → Tiler, or a standalone tool) and back out as a printable `.pptx`. The interface earns trust the way a well-made system utility does: by using standard macOS controls, system colors, and system typography instead of inventing custom chrome, and by never asking for more attention than the task requires. This system explicitly rejects the "generic clipart/shareware" look — the exact category `PRODUCT.md`/`marketing.md` position this $29 premium app against — which means no dated skeuomorphism, no cluttered toolbars, no cheap icon sets, nothing that reads as a free bundled utility.
 
-### Root: `SuiteApp.swift`
-- `@main` entry point.
-- Handles license check before main window (hard block on launch).
-- Opens main app window if licensed.
+**Key Characteristics:**
+- 100% system-semantic colors today (`.primary` / `.secondary` / `.tertiary`, `Color.accentColor`, `.bar` / `.regularMaterial`) — zero custom hex values or `AccentColor` asset currently defined.
+- System typography only: SF Pro for UI text, SF Mono for technical values (machine ID, log output), always via `.font(.title2.bold())`-style semantic text styles, not raw point sizes, except a handful of deliberately oversized hero/icon numerics (26–48pt).
+- Flat, materials-based depth (`.regularMaterial`, `.bar`) — no custom drop shadows anywhere in the codebase.
+- A loose-but-consistent corner-radius vocabulary (4 / 6 / 8 / 10 / 12 / 14 / 18pt) and spacing vocabulary (6 / 8 / 12 / 14 / 16 / 18 / 20 / 24 / 32 / 40pt) — not a strict 4pt/8pt grid, but no arbitrary one-off values either.
 
-### Main Window: `AppShell.swift`
-- `NSWindow` container managed by SwiftUI.
-- Holds the active stage (hub, browser, extractor, or tiler).
-- Minimum size: 980 × 680.
-- Title bar: Shows app name + current stage.
+## 2. Colors
 
-### Hub View: `HubView.swift` (Launcher)
-- **Hero card:** Pipeline overview (visual step indicator: 1→2→3 with arrows).
-- **Tool cards** (2×2 grid):
-  1. Browser card (import icon, description, "Open" button).
-  2. Extractor card (extract icon, description, "Open" button).
-  3. Tiler card (tile icon, description, "Open" button).
-  4. Math Tiler card (`number.square` icon, description, "Open" button) — standalone only, not part of the chained pipeline.
-- **Back navigation:** Grayed out on hub (no parent).
-- Clean macOS aesthetic, light/dark mode support.
+The palette is entirely macOS system semantic colors and materials today — there is no custom brand palette. This is a legitimate "restrained" strategy for a native utility, but it also means the app currently has **no distinct visual identity** beyond default AppKit chrome, which works against the "premium, not generic-shareware" anti-reference: a teacher can't visually tell this apart from any other unbranded SwiftUI app at a glance.
 
-### Browser Stage: `BrowserView.swift`
-- **Sub-stages** (vertical stepper):
-  1. Import (file picker + drag-and-drop zone).
-  2. Review Words (editable list, add/delete/reorder).
-  3. Image Search (tabbed browser, one tab per word).
-  4. Flashcard Preview (live card rendering, settings panel).
-- **Export button** (bottom right) → PPT save dialog.
-- **Back button** (top left) → hub.
-- Auto-advances extractor input on PPT export.
+### Primary
+- **System Accent** (`Color.accentColor`, no custom `AccentColor` asset — currently whatever blue/multicolor the user's Mac is set to): used for primary buttons, active pipeline-step highlighting, links, and the license activation icon. Because there's no custom `AccentColor` asset, this is the single biggest opportunity to give the app a distinct identity — see Do's and Don'ts.
 
-### Extractor Stage: `ExtractorView.swift`
-- **Input:** PPT file picker (button + drag-and-drop).
-- **Output:** Folder picker (button).
-- **Progress:** Extraction status (count of extracted images).
-- **Export button** → extracts images, copies to user's folder.
-- **Back button** → hub (or previous stage in chain).
-- Auto-advances tiler input on completion.
+### Neutral
+- **Primary Label** (`Color.primary`): default text, active/selected states (file names once chosen, current pipeline step).
+- **Secondary Label** (`Color.secondary`): the dominant text color in the app — placeholders ("No .pptx selected"), captions, helper copy, unselected pipeline steps. Used 34 times across the codebase; the workhorse neutral.
+- **Tertiary Label** (`Color.tertiary`): least-emphasis decoration (chevron separators in the pipeline stepper).
+- **Bar Material** (`.bar`): the top bar / title bar background behind the back-to-hub button and pipeline stepper.
+- **Window Background** (`.background`): default content background, used sparingly and explicitly (e.g. behind slide previews) rather than as a blanket app background.
+- **Regular Material** (`.regularMaterial`): translucent elevated surfaces — the license activation panel, hero pipeline card, and circular icon badges.
 
-### Tiler Stage: `TilerView.swift`
-- **Input:** Image folder picker.
-- **Controls:** Tile count (1–30), orientation (portrait/landscape), padding.
-- **Preview pane:** Live grid preview (updates as settings change).
-- **Export button** → tiled PPT save dialog.
-- **Back button** → hub or previous stage.
+### Status
+- **Success Green** (`Color.green`): completed pipeline steps, successful export/activation messages.
+- **Error Red** (`Color.red`): validation errors, failed exports, "no license" state.
+- **Warning Orange** (`Color.orange`): caution states (e.g. rate-limited).
 
-### Math Tiler Tool: `MathTilerView.swift` (standalone, hub only)
-- **Input:** Add Images… multi-select; each row shows thumbnail + filename + per-image "Copies" stepper/text field (1–16).
-- **Controls:** Orientation (portrait/landscape segmented picker).
-- **Preview pane:** Live counting-game slide for the selected (or first) image, using the exact `TiledPPTXExporter.countingGrid`/margin/gap placement math — updates on Copies change, orientation change, and selection change.
-- **Export button** → `TiledPPTXExporter.makeCountingPPTX` save dialog (default `counting_game.pptx`).
-- Not wired into the chained pipeline; opened only from its hub card.
+### Named Rules
+**The System-First Rule.** Every color in this app is a system semantic role, not a fixed value — this is correct and should stay true for anything that reacts to the user's OS-level dark mode, accent color, or accessibility contrast settings. It should NOT be used as an excuse to skip a deliberate primary brand color; see Don'ts.
 
-## Layout Details
+## 3. Typography
 
-### Window Sizing
-- Main: **980 × 680 minimum**.
-- Resizable; all views adapt to available width.
+**Display Font:** SF Pro (system default) — no custom font is loaded anywhere in the app.
+**Body Font:** SF Pro (system default), via semantic text styles (`.callout`, `.caption`).
+**Label/Mono Font:** SF Mono, via `.font(.system(.caption, design: .monospaced))`, for machine IDs, log output, and other technical values.
 
-### Typography & Color
-- **Fonts:** System SF Pro (UI), SF Mono (technical info).
-- **Colors:** macOS system colors (light/dark mode aware).
-- **Spacing:** 12 px default padding, 6 px inter-element gaps.
+**Character:** Entirely default system typography — correct for a native macOS utility app; the type system should stay invisible rather than call attention to itself.
 
-### Accessibility
-- All buttons have text labels.
-- Drag handles visible for reordering.
-- Text selection enabled for copy-paste (machine ID, etc.).
-- Checkerboard background for transparency (image trimming preview).
+### Hierarchy
+- **Display** (26–48pt, `.system(size:weight:design:)`, hero/icon contexts only): the Math Tiler's counting numerals and a handful of large glyph badges. The only place raw point sizes are used instead of semantic text styles.
+- **Title** (`.largeTitle`, `.title2.bold()`, `.title3.bold()`): screen titles ("PPT Image Tiler", "Math Game Tiler") and the license window headline.
+- **Headline** (`.headline`): section labels inside GroupBoxes ("Input", "Output Folder"), image counts.
+- **Body** (implicit `.body` default, `.callout` for secondary): descriptive copy under screen titles, helper text.
+- **Label** (`.caption` / `.caption2`, `.monospacedDigit()` for counters): captions, file counts, timestamps, machine-ID display.
 
-## State Management
-- **Activation state:** Idle → Activating → Success/Error state machine; user pastes purchased `GGA-` license key; License window (Menu → License) shows masked key + Deactivate This Device button; offline grace period tracked by SuiteLicense.
-- **Pipeline state:** `PipelineState` (@StateObject, tracks stage + file handoff).
-- **Stage state:** Each view holds its own @State (document, words, images, settings).
-- No persistence beyond license key (no saved project files).
+### Named Rules
+**The Semantic-Style Rule.** Use `.title2.bold()` / `.headline` / `.caption`, not raw `.system(size: N)`, everywhere except deliberate hero numerics. Raw point sizes bypass Dynamic Type and accessibility text scaling — every current raw-size usage is already scoped to icon-like display numerals, not to running UI text; keep it that way.
 
-## Interactions
+## 4. Elevation
 
-### Drag-and-Drop
-- **Hub:** (none).
-- **Browser, Extractor:** Drop documents/images/folders anywhere in stage view.
-- **Tiler:** Drop images or folders.
+Flat, materials-based depth — there is no custom `shadow()` modifier anywhere in the codebase. Depth comes from translucency (`.regularMaterial`, `.bar`) layered over the window background, plus a single `shadow(radius: 6)` used only for the live slide-preview mockups (the white "paper" rectangle behind flashcard/tile previews), which is a deliberate case of representing a physical printed page, not a UI-chrome shadow.
 
-### File Handoff
-- Browser export → Extractor auto-opens input file picker (pre-populated with PPT path).
-- Extractor export → Tiler auto-opens folder picker (pre-populated with extraction folder).
-- Tiler result → Back to hub.
+### Shadow Vocabulary
+- **Print-preview shadow** (`shadow(radius: 6)`): applied only to the white slide-preview rectangle in Tiler/Math Tiler, simulating a sheet of paper. Not used anywhere else.
 
-### Keyboard Shortcuts
-- **Cmd+S:** Save (if export button is active, triggers save dialog).
-- **Return:** Submit text fields, advance.
-- **Cmd+,:** Preferences (reserved, not implemented yet).
+### Named Rules
+**The Flat-Chrome Rule.** UI chrome (buttons, panels, cards) never gets a custom shadow — depth comes from system materials only. The one exception (print-preview shadow) exists because it represents a physical object, not because it's decorating an interactive element.
 
-## Visual Polish
-- **Light/Dark mode:** Native via `@Environment(\.colorScheme)`.
-- **App icon:** Placeholder (candidate for custom branding).
-- **Fonts:** System SF fonts only.
-- **No external assets:** All UI built with SwiftUI primitives.
+## 5. Components
+
+### Buttons
+- **Shape:** system default (macOS automatically rounds bordered/prominent buttons; no custom `cornerRadius` on any `Button`).
+- **Primary:** `.buttonStyle(.borderedProminent)` — used for the single forward-moving action per screen ("Extract Images", "Create PowerPoint", "Continue to Tiler").
+- **Secondary/Navigation:** `.buttonStyle(.plain)` for icon/nav-style buttons (back-to-hub pill), `.buttonStyle(.borderless)` for secondary in-line actions (Reveal in Finder, Send to X).
+- **Hover/Focus:** system default AppKit hover/focus treatment — not custom-styled.
+
+### Panels (GroupBox)
+- **Corner Style:** system `GroupBox` default rounding.
+- **Background:** system content background inside a labeled box ("Input", "Output Folder", "Log").
+- **Internal Padding:** 8pt typical.
+- Used instead of custom "cards" for any grouped input — consistent with the Named Rule below.
+
+### Hero/Icon Badges
+- **Corner Style:** `RoundedRectangle(cornerRadius: 12–18)` or `Circle()`, filled with `.regularMaterial`.
+- **Use:** the hub's hero pipeline card and per-tool icon badges — the app's only deliberately "designed" (non-default-AppKit) surface.
+
+### Pipeline Stepper
+- **Style:** horizontal `HStack` of step chips (icon + label), chevron-separated, current step highlighted with `Color.accentColor.opacity(0.15)` capsule fill and full-opacity label; completed steps show a green checkmark; future steps sit at `.secondary`.
+- This is the app's signature component — the one place state (current/completed/upcoming) is communicated purely through color + icon substitution rather than a new control type.
+
+### Navigation (Back-to-Hub)
+- **Style:** `.buttonStyle(.plain)` pill (`Capsule()` background, `.quaternary` material), icon + "Hub" label, top-left of every non-hub screen.
+
+## 6. Do's and Don'ts
+
+### Do:
+- **Do** keep every color a system semantic role (`Color.primary/.secondary/.tertiary`, materials) so the app tracks the user's dark mode and accessibility contrast settings automatically — this is already correct throughout the codebase.
+- **Do** use `GroupBox` for grouped inputs rather than a custom card component — matches native macOS conventions and avoids inventing chrome, per PRODUCT.md's "Native over custom" principle.
+- **Do** reserve custom point sizes and non-default shadows for the two deliberate exceptions already in the app (hero/icon numerics, print-preview page shadow) — don't let either creep into general UI chrome.
+- **Do** keep the pipeline stepper's color+icon state language (accent capsule = current, green check = done, secondary = upcoming) as the app's one signature interaction pattern.
+
+### Don't:
+- **Don't** replicate a "generic clipart/shareware" look — no dated skeuomorphism, no cluttered toolbars, no cheap-feeling icon sets, nothing that reads as a free bundled utility rather than a $29 premium purchase (verbatim anti-reference from PRODUCT.md).
+- **Don't** add gamified visual flourish (badges, confetti, playful mascots) — PRODUCT.md's brand personality is "efficient, calm, trustworthy," not delightful-for-its-own-sake.
+- **Don't** add custom drop shadows to buttons, panels, or cards — this app is flat-by-default; a shadow on UI chrome (vs. the one physical-page exception) would break the established Flat-Chrome Rule.
+- **Don't** ship a screen with no primary/prominent action, or more than one `.borderedProminent` button per screen — the one-forward-action-per-screen pattern is what keeps a short, interrupted teacher session moving.
+- **Don't** leave the app's only "brand" surface as the system default accent color indefinitely — a custom `AccentColor` asset (still following the System-First Rule: define it as a Color Set with light/dark/high-contrast variants, not a single hardcoded hex) is the highest-leverage single change to stop the app from looking like every other default SwiftUI app.
