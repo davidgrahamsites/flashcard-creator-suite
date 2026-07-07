@@ -7,7 +7,7 @@ struct HubView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 32) {
+            VStack(spacing: 24) {
                 header
                 HeroCard { pipeline.startChain() }
                     .frame(maxWidth: 720)
@@ -40,7 +40,7 @@ struct HubView: View {
                 }
                 .frame(maxWidth: 900)
             }
-            .padding(40)
+            .padding(28)
             .frame(maxWidth: .infinity)
         }
         .background(.background)
@@ -55,7 +55,6 @@ struct HubView: View {
                 .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)
-        .padding(.top, 12)
     }
 }
 
