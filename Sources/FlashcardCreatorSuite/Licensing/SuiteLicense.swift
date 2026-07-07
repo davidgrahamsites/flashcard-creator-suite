@@ -10,7 +10,7 @@ final class SuiteLicense {
     static let productDisplayName = "Flashcard Creator Suite"
     private static let productCode = "flashcard_creator_suite_mac"
     private static let serverURL = URL(string: "https://license.goodgaryapps.com")!
-    private static let publicKeyBase64SPKI = "MCowBQYDK2VwAyEA8TR62muVILf9TRKDSvkebAzmPvU55qEQ7xjPQ5xAhq8="
+    private static let publicKeyBase64SPKI = "MCowBQYDK2VwAyEA5V98pGRGnJZ4gbTp10YRP/AVgX99cE6eIZANt9VNszc="
     private static let lastKeyDefaultsKey = "com.goodgaryapps.license.\(productCode).lastKeyLast4"
 
     private let client: LicenseClient
