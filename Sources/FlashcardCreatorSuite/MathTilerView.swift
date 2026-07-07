@@ -32,6 +32,7 @@ struct MathTilerView: View {
             previewColumn
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear(perform: preloadFromPipeline)
     }
 
     // MARK: - Left column
@@ -195,6 +196,12 @@ struct MathTilerView: View {
     }
 
     // MARK: - Actions
+
+    private func preloadFromPipeline() {
+        guard images.isEmpty, !pipeline.extractedImages.isEmpty else { return }
+        images = pipeline.extractedImages.map { MathTileItem(url: $0) }
+        selectedImageID = images.first?.id
+    }
 
     @MainActor
     private func addImages() {

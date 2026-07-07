@@ -54,7 +54,7 @@ For support cases, reviewers, or giveaways, mint a license directly without a St
 
 ```bash
 curl -s -X POST https://license.goodgaryapps.com/admin/licenses \
-  -H "Authorization: Bearer $GGA_ADMIN_TOKEN" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"product_code":"flashcard_creator_suite_mac","email":"<recipient>"}'
 ```

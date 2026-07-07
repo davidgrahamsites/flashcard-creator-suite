@@ -121,10 +121,19 @@ struct ExtractorView: View {
                     Label("Continue to Tiler", systemImage: "arrow.forward")
                 }
                 .buttonStyle(.borderedProminent)
+
+                Button {
+                    pipeline.advanceToMathTiler(with: extractedURLs)
+                } label: {
+                    Label("Continue to Math Tiler", systemImage: "number.square")
+                }
             } else {
                 Button("Send to Tiler") {
                     pipeline.extractedImages = extractedURLs
                     pipeline.stage = .tiler
+                }
+                Button("Send to Math Tiler") {
+                    pipeline.advanceToMathTiler(with: extractedURLs)
                 }
                 Button("Reveal in Finder") {
                     if let outputFolder {

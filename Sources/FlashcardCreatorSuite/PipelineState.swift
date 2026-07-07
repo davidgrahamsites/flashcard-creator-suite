@@ -48,6 +48,15 @@ final class PipelineState: ObservableObject {
         stage = .tiler
     }
 
+    /// Extractor finished pulling images; hand them to the Math Tiler instead.
+    /// Math Tiler isn't a step in the Browser→Extractor→Tiler chain, so this
+    /// clears `chained` to avoid showing that 3-step stepper on this detour.
+    func advanceToMathTiler(with images: [URL]) {
+        extractedImages = images
+        chained = false
+        stage = .mathTiler
+    }
+
     /// Returns to the launcher hub and clears any in-flight handoff state.
     func backToHub() {
         chained = false
