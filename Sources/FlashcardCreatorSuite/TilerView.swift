@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// a live preview of the selected slide's tile grid.
 struct TilerView: View {
     @EnvironmentObject private var pipeline: PipelineState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var images: [TilerImageItem] = []
     @State private var selectedImageID: UUID?
@@ -92,6 +93,7 @@ struct TilerView: View {
             .disabled(images.isEmpty || isExporting)
             .frame(maxWidth: .infinity)
         }
+        .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: resultMessage)
         .padding(16)
     }
 
@@ -134,6 +136,7 @@ struct TilerView: View {
                 .font(.callout)
                 .foregroundStyle(resultIsError ? .red : .green)
                 .lineLimit(2)
+                .transition(.opacity)
         }
     }
 

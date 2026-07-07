@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 /// had no live preview at all.
 struct MathTilerView: View {
     @EnvironmentObject private var pipeline: PipelineState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var images: [MathTileItem] = []
     @State private var selectedImageID: UUID?
@@ -106,6 +107,7 @@ struct MathTilerView: View {
             .disabled(images.isEmpty || isExporting)
             .frame(maxWidth: .infinity)
         }
+        .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: resultMessage)
         .padding(16)
     }
 
@@ -131,6 +133,7 @@ struct MathTilerView: View {
                 .font(.callout)
                 .foregroundStyle(resultIsError ? .red : .green)
                 .lineLimit(2)
+                .transition(.opacity)
         }
     }
 

@@ -7,7 +7,7 @@ struct HubView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 32) {
+            VStack(spacing: 24) {
                 header
                 HeroCard { pipeline.startChain() }
                     .frame(maxWidth: 720)
@@ -40,7 +40,7 @@ struct HubView: View {
                 }
                 .frame(maxWidth: 900)
             }
-            .padding(40)
+            .padding(28)
             .frame(maxWidth: .infinity)
         }
         .background(.background)
@@ -55,13 +55,13 @@ struct HubView: View {
                 .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)
-        .padding(.top, 12)
     }
 }
 
 private struct HeroCard: View {
     let action: () -> Void
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -112,7 +112,7 @@ private struct HeroCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
+            withAnimation(Motion.easeOut(0.15, reduced: reduceMotion)) {
                 isHovering = hovering
             }
         }
@@ -125,6 +125,7 @@ private struct ToolCard: View {
     let subtitle: String
     let action: () -> Void
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -157,7 +158,7 @@ private struct ToolCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
+            withAnimation(Motion.easeOut(0.15, reduced: reduceMotion)) {
                 isHovering = hovering
             }
         }
