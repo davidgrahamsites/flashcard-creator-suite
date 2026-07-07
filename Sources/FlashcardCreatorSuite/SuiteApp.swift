@@ -399,6 +399,7 @@ struct ContentView: View {
                 } label: {
                     Label("Export PPTX", systemImage: "square.and.arrow.up")
                 }
+                .buttonStyle(.borderedProminent)
                 .disabled(flashcards.isEmpty || isImportingBrowserImage)
 
                 Button {
