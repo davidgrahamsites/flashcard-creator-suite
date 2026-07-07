@@ -65,6 +65,7 @@ private struct ActivationView: View {
     let onActivated: () -> Void
     @State private var key = ""
     @State private var state: ActivationState = .idle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum ActivationState: Equatable {
         case idle
@@ -112,30 +113,34 @@ private struct ActivationView: View {
             }
             .frame(maxWidth: 440)
 
-            switch state {
-            case .idle:
-                EmptyView()
-            case .activating:
-                ProgressView()
-                    .controlSize(.small)
-            case .success(let machinesUsed, let machineQuota):
-                Text("Activated — device \(machinesUsed) of \(machineQuota)")
-                    .font(.callout.bold())
-                    .foregroundStyle(.green)
-            case .error(let message, let rawCode):
-                VStack(spacing: 4) {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                    if let rawCode {
-                        Text(rawCode)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+            Group {
+                switch state {
+                case .idle:
+                    EmptyView()
+                case .activating:
+                    ProgressView()
+                        .controlSize(.small)
+                case .success(let machinesUsed, let machineQuota):
+                    Text("Activated — device \(machinesUsed) of \(machineQuota)")
+                        .font(.callout.bold())
+                        .foregroundStyle(.green)
+                case .error(let message, let rawCode):
+                    VStack(spacing: 4) {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
+                        if let rawCode {
+                            Text(rawCode)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .frame(maxWidth: 440)
                 }
-                .frame(maxWidth: 440)
             }
+            .transition(.opacity)
+            .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: state)
 
             Button("Activate", action: activate)
                 .buttonStyle(.borderedProminent)

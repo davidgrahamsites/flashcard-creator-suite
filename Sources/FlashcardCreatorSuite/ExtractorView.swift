@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// otherwise the user picks one.
 struct ExtractorView: View {
     @EnvironmentObject private var pipeline: PipelineState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var inputPPTX: URL?
     @State private var outputFolder: URL?
@@ -68,6 +69,7 @@ struct ExtractorView: View {
                     Text(errorMessage)
                         .foregroundStyle(.red)
                         .font(.callout)
+                        .transition(.opacity)
                 }
 
                 Spacer()
@@ -75,8 +77,11 @@ struct ExtractorView: View {
                 if !extractedURLs.isEmpty {
                     Text("\(extractedURLs.count) image\(extractedURLs.count == 1 ? "" : "s") extracted")
                         .foregroundStyle(.secondary)
+                        .transition(.opacity)
                 }
             }
+            .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: errorMessage)
+            .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: extractedURLs.isEmpty)
 
             GroupBox("Log") {
                 ScrollView {
@@ -94,10 +99,12 @@ struct ExtractorView: View {
 
             if !extractedURLs.isEmpty {
                 resultActions
+                    .transition(.opacity)
             }
 
             Spacer()
         }
+        .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: extractedURLs.isEmpty)
         .padding(20)
         .onAppear(perform: preloadFromPipeline)
     }

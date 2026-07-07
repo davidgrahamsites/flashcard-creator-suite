@@ -61,6 +61,7 @@ struct HubView: View {
 private struct HeroCard: View {
     let action: () -> Void
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -111,7 +112,7 @@ private struct HeroCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
+            withAnimation(Motion.easeOut(0.15, reduced: reduceMotion)) {
                 isHovering = hovering
             }
         }
@@ -124,6 +125,7 @@ private struct ToolCard: View {
     let subtitle: String
     let action: () -> Void
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -156,7 +158,7 @@ private struct ToolCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
+            withAnimation(Motion.easeOut(0.15, reduced: reduceMotion)) {
                 isHovering = hovering
             }
         }

@@ -5,6 +5,7 @@ import SwiftUI
 /// the chained pipeline, a 3-step stepper.
 struct AppShell: View {
     @StateObject private var pipeline = PipelineState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,28 +14,32 @@ struct AppShell: View {
                 Divider()
             }
 
-            switch pipeline.stage {
-            case .hub:
-                HubView()
+            Group {
+                switch pipeline.stage {
+                case .hub:
+                    HubView()
+                        .environmentObject(pipeline)
+                case .browser:
+                    ContentView(onExportedPPTX: { url in
+                        DataBusClient.send("Exported flashcard PPTX: \(url.lastPathComponent)")
+                        if pipeline.chained {
+                            pipeline.advanceToExtractor(with: url)
+                        }
+                    })
                     .environmentObject(pipeline)
-            case .browser:
-                ContentView(onExportedPPTX: { url in
-                    DataBusClient.send("Exported flashcard PPTX: \(url.lastPathComponent)")
-                    if pipeline.chained {
-                        pipeline.advanceToExtractor(with: url)
-                    }
-                })
-                .environmentObject(pipeline)
-            case .extractor:
-                ExtractorView()
-                    .environmentObject(pipeline)
-            case .tiler:
-                TilerView()
-                    .environmentObject(pipeline)
-            case .mathTiler:
-                MathTilerView()
-                    .environmentObject(pipeline)
+                case .extractor:
+                    ExtractorView()
+                        .environmentObject(pipeline)
+                case .tiler:
+                    TilerView()
+                        .environmentObject(pipeline)
+                case .mathTiler:
+                    MathTilerView()
+                        .environmentObject(pipeline)
+                }
             }
+            .transition(.opacity)
+            .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: pipeline.stage)
         }
     }
 
@@ -67,6 +72,7 @@ struct AppShell: View {
 /// Browser → Extract → Tile step indicator for the chained pipeline.
 private struct PipelineStepper: View {
     let currentStage: SuiteStage
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let steps: [(stage: SuiteStage, label: String, icon: String)] = [
         (.browser, "Browser", "photo.on.rectangle.angled"),
@@ -111,5 +117,6 @@ private struct PipelineStepper: View {
                 Capsule().fill(Color.accentColor.opacity(0.15))
             }
         }
+        .animation(Motion.easeOut(0.2, reduced: reduceMotion), value: isCurrent)
     }
 }
